@@ -148,7 +148,10 @@ class GluonSemantic(TritonSemantic[TensorTy]):
             lambda: f"expected expand_dims input layout to be sliced in axis {axis} but got {layout.dim}")
 
         handle = self.builder.create_expand_dims(input.handle, axis)
-        return self._wrap_handle_infer_layout(handle, input.type.scalar, dst_shape)
+        value = self._wrap_handle_infer_layout(handle, input.type.scalar, dst_shape)
+        if isinstance(layout, SliceLayout):
+            value = self.convert_layout(value, layout.parent, assert_trivial=True)
+        return value
 
     def join(self, a: TensorTy, b: TensorTy) -> TensorTy:
         a, b = self.broadcast_impl_value(a, b)
