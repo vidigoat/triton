@@ -734,13 +734,16 @@ class JITFunction(JITCallable, KernelInterface[T]):
         # the type and the second parameter is the 'specialization' value.
         bound_args, specialization, options = binder(*args, **kwargs)
 
-        # add a cache field to the kernel specializations for kernel specific
-        # pass pipelines
+        key = compute_cache_key(kernel_key_cache, specialization, options)
+
+        # Fold a kernel-specific pass pipeline into the cache key so kernels
+        # compiled with a custom pipeline are cached separately. This must not
+        # be appended to `specialization`: that list is also consumed by
+        # `_pack_args`, which indexes each element as a (type, value) tuple, so
+        # adding an entry there corrupts the parsed signature/attrs.
         if knobs.runtime.add_stages_inspection_hook is not None:
             inspect_stages_key, inspect_stages_hash = knobs.runtime.add_stages_inspection_hook()
-            specialization.append(f'("custom_pipeline", {inspect_stages_hash})')
-
-        key = compute_cache_key(kernel_key_cache, specialization, options)
+            key += str(inspect_stages_hash)
         kernel = kernel_cache.get(key, None)
 
         # Kernel is not cached; we have to compile.
